@@ -16,14 +16,30 @@ class Past:
     ts: datetime
 
 
+@dataclass(frozen=True)
+class Hold:
+    """An open HOLD: amount reserved on account_id; receiver is the INTERNAL payee, if any."""
+
+    account_id: str
+    amount: int
+    receiver: str | None
+
+
 @dataclass
 class Night:
     session_id: str
     hold_capacity_per_hour: int
     gap_timeout_ms: int
     balances: dict[str, int]  # account_id → available balance
-    ruleset: dict  # the live ruleset, in English
+    ruleset: object = None  # live CompiledRuleset; installed when SESSION_START is processed
+    compiling: dict[int, object] = field(default_factory=dict)  # seq → CompiledRuleset started at arrival
+    arrived: dict[int, float] = field(default_factory=dict)  # seq → monotonic time of first arrival
     history: list[Past] = field(default_factory=list)
+    events_by_seq: dict[int, dict] = field(default_factory=dict)  # processed events
+    frozen: set[str] = field(default_factory=set)
+    holds: dict[int, Hold] = field(default_factory=dict)  # seq → open hold
+    holds_per_hour: dict[tuple, int] = field(default_factory=dict)  # (date, hour) → final HOLDs
+    confirmed_fraud: set[str] = field(default_factory=set)  # payee account ids
     sequencer: Sequencer | None = None
 
     @property
@@ -51,7 +67,6 @@ def open_night(start: dict, process: Callable[["Night", dict], Awaitable[dict]])
         hold_capacity_per_hour=config["hold_capacity_per_hour"],
         gap_timeout_ms=config["gap_timeout_ms"],
         balances={a["account_id"]: a["balance"] for a in config["accounts"]},
-        ruleset=config["rules"],
     )
     night.sequencer = Sequencer(config["gap_timeout_ms"], lambda event: process(night, event))
     NIGHTS[night.session_id] = night

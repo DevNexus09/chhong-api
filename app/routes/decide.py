@@ -18,5 +18,6 @@ async def decide(request: Request) -> JSONResponse:
     except ApiError as err:  # D4: a 400 never waits, is never stored, takes no turn
         return error_response(err.status_code, err.code)
     night = NIGHTS.get(event["session_id"]) or open_night(event, pipeline.process)
+    pipeline.on_arrival(night, event)  # starts compiling a ruleset now; never waits
     status, body = await night.sequencer.handle(event)
     return JSONResponse(status_code=status, content=body)
