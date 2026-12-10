@@ -1,6 +1,6 @@
 """Deterministic rule parser (app/rule_parser): precision first.
 
-- Every text of app/compiled_stub.py (incl. Night 0) parses to its compiled form exactly.
+- Every text of app/compiler/seed_cache.json (Night 0 + our scenario texts) parses to its form exactly.
 - 30 paraphrases of our own: each parses exactly, or (where marked AMBIGUOUS) to None.
 - tests/compiler_cases.json (session B's), if present: anything parsed must be correct.
 """
@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from app.compiled_stub import KNOWN
 from app.rule_parser import parse
 
+KNOWN = json.loads((Path(__file__).parents[1] / "app" / "compiler" / "seed_cache.json").read_text())
 AMBIGUOUS = None  # the parser must answer None: more than one keyword fits, or a phrase is unclear
 
 
@@ -97,7 +97,7 @@ PARAPHRASES = [
 
 
 @pytest.mark.parametrize("text,expected", list(KNOWN.items()), ids=[f"stub{i}" for i in range(len(KNOWN))])
-def test_every_stub_text_parses_exactly(text, expected):
+def test_every_seed_text_parses_exactly(text, expected):
     assert parse(text) == expected
 
 

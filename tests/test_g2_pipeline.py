@@ -1,6 +1,6 @@
 """G2 pipeline over HTTP (PS §10.1–§10.5): each step, holds, verdicts, INTERNAL, freeze.
 
-Rule texts come from app/compiled_stub.py (the compiler stand-in):
+Rule texts are in app/compiler/seed_cache.json (and the parser reads them):
 HOLD_5000   hold every amount ≥ 5000 (SOCIAL_ENGINEERING_SCAM, continue)
 MULE_X666   decline + freeze transfers to X-666 (MULE_ACTIVITY, stop)
 LOTTERY     decline memos containing "lottery" (SOCIAL_ENGINEERING_SCAM, continue)

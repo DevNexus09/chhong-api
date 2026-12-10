@@ -3,8 +3,10 @@
     compiled = compile_ruleset_async(ruleset)        # starts compiling now
     rule = await get_compiled(compiled.rules[0], 2.0)
 
-The enabled rules whose text is not cached are compiled together, in one request to
-the model (or a few, if the ruleset is large). Each rule's "task" is an asyncio future
+For every rule text the order is: cache → app.rule_parser.parse() (a deterministic
+parser; a rule it returns is validated, cached, and costs no API call) → the model.
+The enabled rules left over are compiled together, in one request to the model (or a
+few, if the ruleset is large). Each rule's "task" is an asyncio future
 of its own: a cached text is resolved at once, and identical texts share one future.
 A compile that fails is not cached; the next get_compiled for that text starts it again
 (at most once per 10 s per text). Until a rule is compiled it is NEVER: it never matches
@@ -14,11 +16,14 @@ A compile that fails is not cached; the next get_compiled for that text starts i
 import asyncio
 import logging
 import time
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
 from app.compiler.cache import rule_cache
 from app.compiler.compile import compile_texts
+from app.compiler.validator import validate
+from app.rule_parser import parse
 
 log = logging.getLogger("compiler")
 
@@ -37,6 +42,7 @@ class CompiledRuleset:
     rules: list[dict]  # {id, priority, enabled, text, task}
 
 
+SOURCES: Counter = Counter()  # where each lookup was answered: cache / parser / llm
 _in_flight: dict[str, asyncio.Future] = {}
 _last_start: dict[str, float] = {}
 _running: set[asyncio.Task] = set()  # keeps batch tasks alive until they finish
@@ -56,17 +62,37 @@ def _future_for(text: Any, enabled: bool, to_compile: list[str]) -> asyncio.Futu
         return _resolved(NEVER)
     cached = rule_cache().get(text)
     if cached is not None:
+        SOURCES["cache"] += 1
         return _resolved(cached)
+    parsed = parse_safely(text)
+    if parsed is not None:
+        SOURCES["parser"] += 1
+        rule_cache().put_many({text: parsed})
+        return _resolved(parsed)
     if not enabled:  # skipped completely: no model call
         return _resolved(NEVER)
     if text in _in_flight:
         return _in_flight[text]
     if time.monotonic() - _last_start.get(text, -RETRY_EVERY_S) < RETRY_EVERY_S:
         return _resolved(NEVER)
+    SOURCES["llm"] += 1
     _last_start[text] = time.monotonic()
     _in_flight[text] = asyncio.get_running_loop().create_future()
     to_compile.append(text)
     return _in_flight[text]
+
+
+def parse_safely(text: str) -> dict | None:
+    """The deterministic parser's rule if it is sure and the validator agrees, else None."""
+    try:
+        rule = parse(text)
+    except Exception:  # a parser bug must never cost the rule: the model still gets it
+        log.exception("compiler: parser crashed on: %.80s", text)
+        return None
+    if rule is not None and validate(rule) is not None:
+        log.warning("compiler: parser output rejected (%s): %.80s", validate(rule), text)
+        return None
+    return rule
 
 
 async def _compile_and_resolve(texts: list[str]) -> None:

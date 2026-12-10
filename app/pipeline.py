@@ -9,7 +9,7 @@ import logging
 import time
 
 from app import engine, features
-from app.compiled_stub import NEVER, compile_ruleset_async, get_compiled  # → app.compiler when it lands
+from app.compiler import NEVER, compile_ruleset_async, get_compiled
 from app.events import MONEY, MONEY_IN, ack, parse_ts
 from app.night import Hold, Night, Past
 
