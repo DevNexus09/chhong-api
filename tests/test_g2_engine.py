@@ -129,13 +129,43 @@ def test_stop_ends_evaluation_and_non_matching_stop_has_no_effect():
     assert (outcome.decision, outcome.reason_codes) == ("DECLINE", ["MULE_ACTIVITY"])
 
 
-def test_combine_most_severe_and_all_reasons_in_order():
+def test_combine_strictest_decision_and_only_its_reasons():
+    """D1 (organizers): reasons come only from the matched rules with the winning decision."""
     rules = [rule("R-1", 1, "HOLD", "ACCOUNT_TAKEOVER"), rule("R-2", 2, "APPROVE", "NONE"),
-             rule("R-3", 3, "DECLINE", "CARD_TESTING"), rule("R-4", 4, "HOLD", "ACCOUNT_TAKEOVER")]
+             rule("R-3", 3, "DECLINE", "CARD_TESTING"), rule("R-4", 4, "HOLD", "ACCOUNT_TAKEOVER"),
+             rule("R-5", 5, "DECLINE", "MULE_ACTIVITY"), rule("R-6", 6, "DECLINE", "CARD_TESTING")]
     outcome = evaluate(rules, DEFAULT, {})
     assert outcome.decision == "DECLINE"
-    assert outcome.reason_codes == ["ACCOUNT_TAKEOVER", "CARD_TESTING"]  # NONE dropped, duplicate removed
-    assert outcome.matched_rules == ["R-1", "R-2", "R-3", "R-4"]
+    assert outcome.reason_codes == ["CARD_TESTING", "MULE_ACTIVITY"]  # DECLINE rules only, in order, deduped
+    assert outcome.matched_rules == ["R-1", "R-2", "R-3", "R-4", "R-5", "R-6"]  # every matched rule
+
+
+def test_hold_and_decline_both_match_gives_decline_with_the_decline_reason_only():
+    rules = [rule("R-1", 1, "HOLD", "ACCOUNT_TAKEOVER"), rule("R-2", 2, "DECLINE", "MULE_ACTIVITY")]
+    outcome = evaluate(rules, DEFAULT, {})
+    assert (outcome.decision, outcome.reason_codes, outcome.matched_rules) == (
+        "DECLINE", ["MULE_ACTIVITY"], ["R-1", "R-2"])
+
+
+def test_none_rule_approve_with_a_real_reason_keeps_only_the_real_reason():
+    """D1 NONE rule: two matched APPROVE rules, NONE + ACCOUNT_TAKEOVER → ["ACCOUNT_TAKEOVER"]."""
+    rules = [rule("R-1", 1, "APPROVE", "NONE"), rule("R-2", 2, "APPROVE", "ACCOUNT_TAKEOVER")]
+    outcome = evaluate(rules, DEFAULT, {})
+    assert (outcome.decision, outcome.reason_codes, outcome.matched_rules) == (
+        "APPROVE", ["ACCOUNT_TAKEOVER"], ["R-1", "R-2"])
+
+
+def test_none_rule_single_approve_with_none_gives_none():
+    """D1 NONE rule: one matched APPROVE rule with NONE → ["NONE"]."""
+    outcome = evaluate([rule("R-1", 1, "APPROVE", "NONE")], DEFAULT, {})
+    assert (outcome.decision, outcome.reason_codes, outcome.matched_rules) == ("APPROVE", ["NONE"], ["R-1"])
+
+
+def test_winning_reasons_drop_none_only_when_another_is_present():
+    both = combine([rule("R-1", 1, "HOLD", "NONE"), rule("R-2", 2, "HOLD", "CARD_TESTING")], DEFAULT)
+    assert both.reason_codes == ["CARD_TESTING"]
+    only_none = combine([rule("R-1", 1, "HOLD", "NONE"), rule("R-2", 2, "APPROVE", "MULE_ACTIVITY")], DEFAULT)
+    assert (only_none.decision, only_none.reason_codes) == ("HOLD", ["NONE"])  # APPROVE's reason not used
 
 
 def test_combine_only_none_reasons_gives_none():

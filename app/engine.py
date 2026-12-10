@@ -102,11 +102,12 @@ def evaluate(rules: list[dict], default: dict, facts: dict) -> Outcome:
 
 
 def combine(matched: list[dict], default: dict) -> Outcome:
-    """Decision D1: most severe decision; reasons of all matched rules in order."""
+    """Decision D1 (organizers): the strictest matched decision; the reasons of the matched
+    rules with THAT decision, in evaluation order. matched_rules lists every matched rule."""
     if not matched:
         return Outcome(default["decision"], [default["reason"]], [], False)
     decision = max((r["then"]["decision"] for r in matched), key=SEVERITY.__getitem__)
-    reasons = list(dict.fromkeys(r["then"]["reason"] for r in matched))
+    reasons = list(dict.fromkeys(r["then"]["reason"] for r in matched if r["then"]["decision"] == decision))
     if len(reasons) > 1:
         reasons = [r for r in reasons if r != "NONE"]
     freeze = any(r["then"]["decision"] == "DECLINE" and r["then"].get("freeze") is True for r in matched)
