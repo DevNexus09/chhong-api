@@ -215,3 +215,9 @@ def test_disabled_rule_is_skipped_and_its_facts_not_echoed():
     (body,) = night([pay(6000)], rules)
     assert summary(body)[:3] == ("HOLD", ["SOCIAL_ENGINEERING_SCAM"], ["R-1"])
     assert body["facts"] == {}
+
+
+def test_facts_include_rules_after_a_stop():
+    (body,) = night([to_payee("X-666")], ruleset(MULE_X666, CONFIRMED))
+    assert body["matched_rules"] == ["R-1"]  # R-1 stopped evaluation
+    assert body["facts"] == {"counterparty.confirmed_fraud": False}  # R-2's fact still echoed
