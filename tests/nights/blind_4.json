@@ -1,0 +1,589 @@
+{
+ "night": "BLIND-4 features",
+ "path": "main",
+ "waves": [],
+ "_notes": [
+  "Features (RL 1.6, 2). Before s8 only R-X666 (event.* only -> facts {}). s8 RULES_UPDATE B4-2:",
+  "  R-ATO-02 p5 (sim<=60 & is_new & (amt>=50000 | out_count_10m>=1)) DECLINE ATO freeze stop;",
+  "  R-OUT15 p10 out_count_15m>=2 DECLINE MULE stop; R-SUM30 p20 out_sum_30m_inc>50000 DECLINE MULE stop;",
+  "  R-FAIL30 p30 failed_logins_30m>=2 HOLD ATO continue; R-ATO-03 p40 failed_logins_45m>=2 & sim<=60 HOLD ATO continue.",
+  "  Facts echoed after s8: f.mins_since_sim_swap, counterparty.is_new, f.out_count_10m, f.out_count_15m, f.out_sum_30m_inc, f.failed_logins_30m, f.failed_logins_45m.",
+  "History: C-1 failed logins 22:30:00 (s2), 22:40:00 (s3); C-2 failed 22:41 (s4, other customer); C-1 success 22:42 (s5, not a failure); SIM swap C-2 22:43 (s6). A-1 out: s7 1000 @22:45:00.",
+  "s9 TRANSFER A-1 2000 @23:00:00 (C-1 has no SIM swap -> sim null): failed_30m window [22:30:00,23:00:00] -> s2 (exactly 30 min, included) + s3 = 2 (s2/s3 predate the RULES_UPDATE). failed_45m [22:15,23:00] = 2.",
+  "  out_count_10m [22:50,23:00] = 0; out_count_15m [22:45:00,23:00:00] -> s7 (exactly 15) = 1; out_sum_30m_inc = 1000 + current 2000 = 3000; is_new true.",
+  "  R-ATO-02 no (sim null), R-OUT15 1<2, R-SUM30 3000, R-FAIL30 2>=2 HOLD, R-ATO-03 sim null -> false. HOLD [ATO] [R-FAIL30]. A-1 200000-1000-2000=197000.",
+  "s10 TRANSFER A-1 3000 @23:00:01: failed_30m [22:30:01,..] = 1 (s3); failed_45m 2; out_count_10m [22:50:01,..] = 1 (s9); out_count_15m [22:45:01,..] = 1 (s9; s7 just outside);",
+  "  out_sum_30m_inc = 1000+2000+3000 = 6000 (held s9 counts). Nothing matches -> APPROVE NONE. 197000-3000=194000.",
+  "s11 MFS A-1 45000 @23:05: out_count_15m [22:50,23:05] = s9,s10 = 2 -> R-OUT15 DECLINE MULE stop (no freeze). is_new null (not a transfer). out_count_10m = 2.",
+  "  R-SUM30 not evaluated but echoed: [22:35,23:05] 1000+2000+3000+45000 = 51000. failed_30m [22:35,23:05] = 1; failed_45m [22:20,23:05] = 2. Balance 194000.",
+  "s12 BILL A-1 1000 @23:30: out_count_15m 0, out_count_10m 0; out_sum_30m_inc [23:00:00,23:30:00] = s9 2000 (boundary) + s10 3000 + s11 45000 (declined, still history) + current 1000 = 51000 > 50000",
+  "  -> R-SUM30 DECLINE MULE. (Without current: 50000, not > 50000; without boundary: 49000.) failed_30m 0; failed_45m [22:45,23:30] = 0. Balance 194000.",
+  "s13 TRANSFER A-2 1000 @23:31:30 first_seen 2026-12-01: sim = 23:31:30-22:43:00 = 48.5 -> 48; is_new false; A-2 counts 0; out_sum_30m_inc 1000; C-2 failed_30m 0, failed_45m [22:46:30,..] 0.",
+  "  R-ATO-02 no (is_new false); R-ATO-03 no (0<2). APPROVE NONE. A-2 5000-1000=4000.",
+  "Not covered: 'Distinct with repeated senders' - no allowed rule text reads a distinct-count feature (f.cp_senders_30m, f.senders_*, f.agents_90m ...)."
+ ],
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T22:00:00+06:00",
+    "received_at": "2026-12-10T22:00:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T22:00:00+06:00",
+     "night_end": "2026-12-11T04:00:00+06:00",
+     "hold_capacity_per_hour": 10,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-1",
+       "customer_id": "C-1",
+       "balance": 200000
+      },
+      {
+       "account_id": "A-2",
+       "customer_id": "C-2",
+       "balance": 5000
+      }
+     ],
+     "rules": {
+      "version": "B4-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-X666",
+        "priority": 10,
+        "enabled": true,
+        "text": "If the payee's account is one of these: \"X-666\", decline it as mule activity, freeze the account, and don't check any further rules."
+       }
+      ]
+     }
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 2,
+    "type": "LOGIN",
+    "ts": "2026-12-10T22:30:00+06:00",
+    "received_at": "2026-12-10T22:30:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "success": false
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 3,
+    "type": "LOGIN",
+    "ts": "2026-12-10T22:40:00+06:00",
+    "received_at": "2026-12-10T22:40:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "success": false
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 4,
+    "type": "LOGIN",
+    "ts": "2026-12-10T22:41:00+06:00",
+    "received_at": "2026-12-10T22:41:00+06:00",
+    "customer": {
+     "id": "C-2",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-2",
+    "geo": "Dhaka",
+    "success": false
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 5,
+    "type": "LOGIN",
+    "ts": "2026-12-10T22:42:00+06:00",
+    "received_at": "2026-12-10T22:42:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "success": true
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 6,
+    "type": "SIM_SWAP",
+    "ts": "2026-12-10T22:43:00+06:00",
+    "received_at": "2026-12-10T22:43:00+06:00",
+    "customer": {
+     "id": "C-2",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 7,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:45:00+06:00",
+    "received_at": "2026-12-10T22:45:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Payee X-1",
+     "first_seen": null
+    },
+    "memo": "rent"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 199000,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 8,
+    "type": "RULES_UPDATE",
+    "ts": "2026-12-10T22:50:00+06:00",
+    "received_at": "2026-12-10T22:50:00+06:00",
+    "rules": {
+     "version": "B4-2",
+     "default": {
+      "decision": "APPROVE",
+      "reason": "NONE"
+     },
+     "rules": [
+      {
+       "id": "R-ATO-02",
+       "priority": 5,
+       "enabled": true,
+       "text": "If the customer's SIM was swapped 60 minutes ago or less, and it's a transfer to a payee they have never paid before, and on top of both of those either the amount is 50000 Taka or more or the account has already sent 1 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 10 minutes before this one, then decline it as an account takeover, freeze the account, and don't check any further rules."
+      },
+      {
+       "id": "R-OUT15",
+       "priority": 10,
+       "enabled": true,
+       "text": "If this account has made 2 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 15 minutes before this one, decline it as mule activity, and don't check any further rules."
+      },
+      {
+       "id": "R-SUM30",
+       "priority": 20,
+       "enabled": true,
+       "text": "If the outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from this account in the 30 minutes before this one, including this one, add up to more than 50000 Taka, decline it as mule activity, and don't check any further rules."
+      },
+      {
+       "id": "R-FAIL30",
+       "priority": 30,
+       "enabled": true,
+       "text": "If the customer has failed to log in 2 or more times in the 30 minutes before this event, hold it for the analysts as an account takeover, and keep checking the rest."
+      },
+      {
+       "id": "R-ATO-03",
+       "priority": 40,
+       "enabled": true,
+       "text": "If the customer has failed to log in 2 or more times in the 45 minutes before this event, and their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest."
+      }
+     ]
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 9,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T23:00:00+06:00",
+    "received_at": "2026-12-10T23:00:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 2000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Payee X-1",
+     "first_seen": null
+    },
+    "memo": "rent"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-FAIL30"
+    ],
+    "actions": [],
+    "balance_after": 197000,
+    "facts": {
+     "f.mins_since_sim_swap": null,
+     "counterparty.is_new": true,
+     "f.out_count_10m": 0,
+     "f.out_count_15m": 1,
+     "f.out_sum_30m_inc": 3000,
+     "f.failed_logins_30m": 2,
+     "f.failed_logins_45m": 2
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 10,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T23:00:01+06:00",
+    "received_at": "2026-12-10T23:00:01+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 3000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Payee X-1",
+     "first_seen": null
+    },
+    "memo": "rent"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 194000,
+    "facts": {
+     "f.mins_since_sim_swap": null,
+     "counterparty.is_new": true,
+     "f.out_count_10m": 1,
+     "f.out_count_15m": 1,
+     "f.out_sum_30m_inc": 6000,
+     "f.failed_logins_30m": 1,
+     "f.failed_logins_45m": 2
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 11,
+    "type": "MFS_CASHOUT",
+    "ts": "2026-12-10T23:05:00+06:00",
+    "received_at": "2026-12-10T23:05:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 45000,
+    "agent_id": "AG-1",
+    "geo": "Dhaka"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "MULE_ACTIVITY"
+    ],
+    "matched_rules": [
+     "R-OUT15"
+    ],
+    "actions": [],
+    "balance_after": 194000,
+    "facts": {
+     "f.mins_since_sim_swap": null,
+     "counterparty.is_new": null,
+     "f.out_count_10m": 2,
+     "f.out_count_15m": 2,
+     "f.out_sum_30m_inc": 51000,
+     "f.failed_logins_30m": 1,
+     "f.failed_logins_45m": 2
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 12,
+    "type": "BILL_PAY",
+    "ts": "2026-12-10T23:30:00+06:00",
+    "received_at": "2026-12-10T23:30:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "biller_category": "ELECTRICITY"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "MULE_ACTIVITY"
+    ],
+    "matched_rules": [
+     "R-SUM30"
+    ],
+    "actions": [],
+    "balance_after": 194000,
+    "facts": {
+     "f.mins_since_sim_swap": null,
+     "counterparty.is_new": null,
+     "f.out_count_10m": 0,
+     "f.out_count_15m": 0,
+     "f.out_sum_30m_inc": 51000,
+     "f.failed_logins_30m": 0,
+     "f.failed_logins_45m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 13,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T23:31:30+06:00",
+    "received_at": "2026-12-10T23:31:30+06:00",
+    "customer": {
+     "id": "C-2",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-2",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-2",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Payee X-1",
+     "first_seen": "2026-12-01"
+    },
+    "memo": "rent"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 4000,
+    "facts": {
+     "f.mins_since_sim_swap": 48,
+     "counterparty.is_new": false,
+     "f.out_count_10m": 0,
+     "f.out_count_15m": 0,
+     "f.out_sum_30m_inc": 1000,
+     "f.failed_logins_30m": 0,
+     "f.failed_logins_45m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 14,
+    "type": "SESSION_END",
+    "ts": "2026-12-10T23:40:00+06:00",
+    "received_at": "2026-12-10T23:40:00+06:00"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}

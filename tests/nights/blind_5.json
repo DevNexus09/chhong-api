@@ -1,0 +1,505 @@
+{
+ "night": "BLIND-5 facts echo",
+ "path": "main",
+ "waves": [],
+ "_notes": [
+  "Facts (PS 8.2). B5-A: R-CONF p10 confirmed_fraud DECLINE MULE stop; R-X666 p20 (event.* only); R-FAIL30 p30 DISABLED;",
+  "  R-SUM30 p40 out_sum_30m_inc>50000 DECLINE MULE stop; R-LOT p50 memo contains 'lottery' DECLINE SES continue.",
+  "  Facts under B5-A: counterparty.confirmed_fraud, f.out_sum_30m_inc. Never f.failed_logins_30m (disabled), never event.*.",
+  "C-1 failed logins 22:01, 22:02 (a disabled R-FAIL30 would see 2). Open A-1 100000.",
+  "s4 TRANSFER X-7 3000 memo 'LOTTERY prize': confirmed false; sum = 3000 (current). R-LOT matches -> DECLINE SES, no freeze. 100000.",
+  "s5 FRAUD on s4 (a DECLINE): no money effect, but payee X-7 is now confirmed fraud.",
+  "s6 TRANSFER X-7 2000 memo 'lottery again': R-CONF matches, stop -> DECLINE MULE [R-CONF]; R-LOT not evaluated.",
+  "  Facts still include R-SUM30's: sum [21:37,22:07] = 3000+2000 = 5000; confirmed true. 100000.",
+  "s7 SALARY_CREDIT A-1 5000: money in, no rules, facts {}: 105000.",
+  "s8 CARD_TXN 1000: confirmed_fraud null (transfers only); sum = 3000+2000+1000 = 6000; nothing matches -> APPROVE: 104000.",
+  "s9 TRANSFER X-9 48000: sum = 3000+2000+1000+48000 = 54000 > 50000 -> R-SUM30 DECLINE MULE. confirmed false. 104000.",
+  "s10 RULES_UPDATE B5-B: R-CONF p10, R-FAIL30 p20 enabled, R-SUM30 p30 DISABLED. Facts now: confirmed_fraud, failed_logins_30m.",
+  "s11 TRANSFER X-9 1000 @22:20: failed_30m [21:50,22:20] = 2 -> HOLD ATO [R-FAIL30]; 104000-1000 = 103000. f.out_sum_30m_inc must not be echoed.",
+  "Check by hand (runner cannot): no event.* key appears in any facts."
+ ],
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T22:00:00+06:00",
+    "received_at": "2026-12-10T22:00:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T22:00:00+06:00",
+     "night_end": "2026-12-11T04:00:00+06:00",
+     "hold_capacity_per_hour": 10,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-1",
+       "customer_id": "C-1",
+       "balance": 100000
+      }
+     ],
+     "rules": {
+      "version": "B5-A",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-CONF",
+        "priority": 10,
+        "enabled": true,
+        "text": "If the bank's analysts have confirmed the payee as a fraudster, decline it as mule activity, and don't check any further rules."
+       },
+       {
+        "id": "R-X666",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the payee's account is one of these: \"X-666\", decline it as mule activity, freeze the account, and don't check any further rules."
+       },
+       {
+        "id": "R-FAIL30",
+        "priority": 30,
+        "enabled": false,
+        "text": "If the customer has failed to log in 2 or more times in the 30 minutes before this event, hold it for the analysts as an account takeover, and keep checking the rest."
+       },
+       {
+        "id": "R-SUM30",
+        "priority": 40,
+        "enabled": true,
+        "text": "If the outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from this account in the 30 minutes before this one, including this one, add up to more than 50000 Taka, decline it as mule activity, and don't check any further rules."
+       },
+       {
+        "id": "R-LOT",
+        "priority": 50,
+        "enabled": true,
+        "text": "If the memo contains any of these, ignoring case: \"lottery\", decline it as a social engineering scam, and keep checking the rest."
+       }
+      ]
+     }
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 2,
+    "type": "LOGIN",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "success": false
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 3,
+    "type": "LOGIN",
+    "ts": "2026-12-10T22:02:00+06:00",
+    "received_at": "2026-12-10T22:02:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "success": false
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 4,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:05:00+06:00",
+    "received_at": "2026-12-10T22:05:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 3000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-7",
+     "bank": "Eastern Bank",
+     "name": "Payee X-7",
+     "first_seen": null
+    },
+    "memo": "LOTTERY prize"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "SOCIAL_ENGINEERING_SCAM"
+    ],
+    "matched_rules": [
+     "R-LOT"
+    ],
+    "actions": [],
+    "balance_after": 100000,
+    "facts": {
+     "counterparty.confirmed_fraud": false,
+     "f.out_sum_30m_inc": 3000
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 5,
+    "type": "ANALYST_VERDICT",
+    "ts": "2026-12-10T22:06:00+06:00",
+    "received_at": "2026-12-10T22:06:00+06:00",
+    "ref_seq": 4,
+    "verdict": "FRAUD"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 6,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:07:00+06:00",
+    "received_at": "2026-12-10T22:07:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 2000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-7",
+     "bank": "Eastern Bank",
+     "name": "Payee X-7",
+     "first_seen": null
+    },
+    "memo": "lottery again"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "MULE_ACTIVITY"
+    ],
+    "matched_rules": [
+     "R-CONF"
+    ],
+    "actions": [],
+    "balance_after": 100000,
+    "facts": {
+     "counterparty.confirmed_fraud": true,
+     "f.out_sum_30m_inc": 5000
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 7,
+    "type": "SALARY_CREDIT",
+    "ts": "2026-12-10T22:08:00+06:00",
+    "received_at": "2026-12-10T22:08:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 5000,
+    "source": "Acme Ltd"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 105000,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 8,
+    "type": "CARD_TXN",
+    "ts": "2026-12-10T22:09:00+06:00",
+    "received_at": "2026-12-10T22:09:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "card_id": "K-1",
+    "merchant": {
+     "id": "M-1",
+     "category": "GROCERY",
+     "country": "BD"
+    },
+    "entry_mode": "POS"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 104000,
+    "facts": {
+     "counterparty.confirmed_fraud": null,
+     "f.out_sum_30m_inc": 6000
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 9,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:10:00+06:00",
+    "received_at": "2026-12-10T22:10:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 48000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-9",
+     "bank": "Eastern Bank",
+     "name": "Payee X-9",
+     "first_seen": null
+    },
+    "memo": "school fees"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "MULE_ACTIVITY"
+    ],
+    "matched_rules": [
+     "R-SUM30"
+    ],
+    "actions": [],
+    "balance_after": 104000,
+    "facts": {
+     "counterparty.confirmed_fraud": false,
+     "f.out_sum_30m_inc": 54000
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 10,
+    "type": "RULES_UPDATE",
+    "ts": "2026-12-10T22:15:00+06:00",
+    "received_at": "2026-12-10T22:15:00+06:00",
+    "rules": {
+     "version": "B5-B",
+     "default": {
+      "decision": "APPROVE",
+      "reason": "NONE"
+     },
+     "rules": [
+      {
+       "id": "R-CONF",
+       "priority": 10,
+       "enabled": true,
+       "text": "If the bank's analysts have confirmed the payee as a fraudster, decline it as mule activity, and don't check any further rules."
+      },
+      {
+       "id": "R-FAIL30",
+       "priority": 20,
+       "enabled": true,
+       "text": "If the customer has failed to log in 2 or more times in the 30 minutes before this event, hold it for the analysts as an account takeover, and keep checking the rest."
+      },
+      {
+       "id": "R-SUM30",
+       "priority": 30,
+       "enabled": false,
+       "text": "If the outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from this account in the 30 minutes before this one, including this one, add up to more than 50000 Taka, decline it as mule activity, and don't check any further rules."
+      }
+     ]
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 11,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:20:00+06:00",
+    "received_at": "2026-12-10T22:20:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1460,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-9",
+     "bank": "Eastern Bank",
+     "name": "Payee X-9",
+     "first_seen": null
+    },
+    "memo": "rent"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-FAIL30"
+    ],
+    "actions": [],
+    "balance_after": 103000,
+    "facts": {
+     "counterparty.confirmed_fraud": false,
+     "f.failed_logins_30m": 2
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "S-BLIND",
+    "seq": 12,
+    "type": "SESSION_END",
+    "ts": "2026-12-10T22:30:00+06:00",
+    "received_at": "2026-12-10T22:30:00+06:00"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}
