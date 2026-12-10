@@ -12,4 +12,5 @@ RUN uv sync --frozen --no-dev
 COPY . .
 
 # Railway injects $PORT. Shell form so the variable is expanded.
-CMD ["sh", "-c", "exec /app/.venv/bin/uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# ONE worker: all night state is in memory.
+CMD ["sh", "-c", "exec /app/.venv/bin/uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

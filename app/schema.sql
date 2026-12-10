@@ -1,8 +1,0 @@
--- Runs on every startup: use IF NOT EXISTS everywhere so it is idempotent.
--- Example (delete when you add real tables):
--- CREATE TABLE IF NOT EXISTS items (
---     id         INTEGER PRIMARY KEY AUTOINCREMENT,
---     name       TEXT    NOT NULL,
---     stock      INTEGER NOT NULL CHECK (stock >= 0),
---     created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
--- );
