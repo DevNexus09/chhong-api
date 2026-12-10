@@ -26,7 +26,7 @@ ANY_INTROS = [
 AND_SEPARATORS = [r"[,;]? and on top of (?:both|all) of those ", r"; and ", r", and ", r"; ", r", ", r" and "]
 OR_SEPARATORS = [r"; or ", r", or ", r"; ", r", ", r" or "]
 EMPTY_ALL = r"all of an empty list of conditions (?:are|is) met, which is always true"
-EMPTY_ANY = r"(?:any|one) of an empty list of conditions is met, which is never true"
+EMPTY_ANY = r"(?:any one|any|one) of an empty list of conditions (?:is|are) met, which is never true"
 
 
 # A text opening like this extends to its very end, so it is never one item of a bare list.

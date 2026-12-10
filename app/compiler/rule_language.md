@@ -13,7 +13,10 @@ D: APPROVE, HOLD, DECLINE. R: ACCOUNT_TAKEOVER, MULE_ACTIVITY, SOCIAL_ENGINEERIN
 - Enum values in plain words: the one exact enum ("sent by RTGS" = "RTGS", "elderly customers" = "ELDERLY", "aged 60 or more" = "60+").
 - Types: true, false, null as JSON. A named type is kept even if the fact holds another type: "the number 1" = 1, "the string "7000"" = "7000".
 - gte: "X or more", "at least X". lte: "X or less", "no more than X". gt: "more than X". lt: "less than X". "N minutes ago or less" = lte N on the minutes-since keyword.
-- eq: "is", "equals". neq: "is not equal to", "is something other than". not: "it is not the case that ...", wrapping the whole group it covers. is_missing: "is missing or null" (value null).
+- eq: "is", "equals", "is equal to". neq: "is not equal to", "is something other than". not: "it is not the case that ...", wrapping the whole group it covers. is_missing: ONLY "is missing or null" (value null). "equals null" / "is null" is eq with value null (such a leaf is never true; keep it, do not turn it into is_missing).
+- The event kinds said decide the keyword exactly: "the previous/latest transfer" is transfers only (f.last_memo), "the latest transfer or MFS cash-out" is f.last_out_memo. Never widen or narrow the kinds that were said.
+- A clause about whether the current event counts ("this one included", "this event included when it is an MFS cash-out", "counting the current transfer too") only describes the feature. It is never a condition of its own: do not add an event.type leaf for it.
+- event.type values are the upper-case keywords (TRANSFER, MFS_CASHOUT, CARD_TXN, ...), never the plain names.
 - in: "is one of"; not_in: "is none of". Every element, in order, even a list of one. contains_any: "contains any of these, ignoring case: ..." (list of strings).
 - Empty lists and groups stay empty: "one of an empty list of values, which is never true" = in []; "all of an empty list of conditions are met, which is always true" = {"all":[]}; an empty "any one of" = {"any":[]}.
 - Grouping as spoken: "both ... and ...", "all of these", "three things", a plain "and" = all; "either ... or ...", "any one of these" = any. Children in spoken order. A single condition is a bare leaf.
@@ -21,6 +24,7 @@ D: APPROVE, HOLD, DECLINE. R: ACCOUNT_TAKEOVER, MULE_ACTIVITY, SOCIAL_ENGINEERIN
 - Outcome, said first or last, never part of the condition: "approve it" APPROVE, "hold it (for the analysts)" HOLD, "decline it" DECLINE; "as an account takeover" ACCOUNT_TAKEOVER, "as mule activity" MULE_ACTIVITY, "as a social engineering scam" SOCIAL_ENGINEERING_SCAM, "as card testing" CARD_TESTING, "as a dormant reactivation" DORMANT_REACTIVATION, "with no fraud reason" NONE; "freeze the account": freeze true, else false; "don't check any further rules": stop true; "keep checking the rest": stop false.
 
 # Keywords
+"incl. current" below means: the current event is counted too IF it qualifies (right type and filter), as the table says. A text may spell that out ("this event included when it is an MFS cash-out"); that is still the same single keyword, with NO extra condition.
 Event types (values of event.type): LOGIN login, DEVICE_CHANGE device change, SIM_SWAP SIM swap, PASSWORD_RESET password reset, BENEFICIARY_ADD beneficiary add, TRANSFER transfer, MFS_CASHOUT MFS cash-out, CARD_TXN card payment, BILL_PAY bill payment, SALARY_CREDIT salary credit, REMITTANCE_IN incoming remittance, ANALYST_VERDICT analyst verdict.
 "Outgoing payments" always means transfers, MFS cash-outs, card payments or bill payments.
 

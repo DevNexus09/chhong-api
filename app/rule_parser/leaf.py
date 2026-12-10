@@ -20,7 +20,9 @@ ENUMS: dict[str, dict[str, str]] = {
         "student": "STUDENT", "students": "STUDENT", "salaried": "SALARIED", "salaried customers": "SALARIED",
         "business": "BUSINESS", "business customers": "BUSINESS", "elderly": "ELDERLY",
         "elderly customers": "ELDERLY", "expat family": "EXPAT_FAMILY", "expat families": "EXPAT_FAMILY",
-        "expat_family": "EXPAT_FAMILY", "general": "GENERAL", "general customers": "GENERAL"},
+        "expat_family": "EXPAT_FAMILY", "general": "GENERAL", "general customers": "GENERAL",
+        "salaried customer": "SALARIED", "business customer": "BUSINESS", "elderly customer": "ELDERLY",
+        "general customer": "GENERAL"},
     "event.customer.age_band": {b: b for b in ("18-25", "26-35", "36-45", "46-59", "60+")},
     "event.entry_mode": {"online": "ONLINE", "pos": "POS", "at a point of sale": "POS", "point of sale": "POS"},
     "event.verdict": {"fraud": "FRAUD", "legit": "LEGIT"},
@@ -31,7 +33,7 @@ VERBAL_EQ: list[tuple[str, str, object]] = [
     (r"(?:it's|it is) a transfer to a payee (?:they|this customer|the customer) (?:have|has) never paid before",
      "counterparty.is_new", True),
     (r"the payee is new", "counterparty.is_new", True),
-    (r"the (?:bank's )?analysts have confirmed (?:this|the) payee as a fraudster", "counterparty.confirmed_fraud", True),
+    (r"the (?:bank's )?analysts have (?:already )?confirmed (?:this|the) payee as a fraudster", "counterparty.confirmed_fraud", True),
     (r"the (?:payment|transfer|cash-out) was made in the customer's home (?:city|district)", "txn.geo_is_home", True),
     (r"the card was used online", "event.entry_mode", "ONLINE"),
     (r"the card was used (?:in person )?at a point of sale", "event.entry_mode", "POS"),
@@ -42,6 +44,9 @@ VERBAL_EQ: list[tuple[str, str, object]] = [
 VERBAL_ENUM = [  # sentence with one enum word
     (r"(?:the transfer|it) (?:is|was) sent by (npsb|beftn|rtgs|internal)", "event.rail"),
     (r"the customer is aged (18-25|26-35|36-45|46-59)", "event.customer.age_band"),
+    (r"the customer is (?:a|an) (student|salaried customer|business customer|elderly customer|general customer)",
+     "event.customer.segment"),
+    (r"the customer is in the (student|salaried|business|elderly|expat family|general) segment", "event.customer.segment"),
 ]
 VERBAL_STRING = [  # sentence ending in one quoted value
     (rf"the bill is of the category ({SLOT})", "event.biller_category"),
@@ -151,8 +156,8 @@ OTHER = [  # (pattern matched from a copula to the END of the leaf, op)
     (r"is none of(?: these:)? (.+)", "not_in"),
     (r"is one of(?: these:)? (.+)", "in"),
     (rf"(?:is not equal to|is something other than) {VALUE}", "neq"),
-    (rf"(?:is|equals|was) (?:the number )?({N})({UNIT})", "eq_number"),
-    (rf"(?:is|equals|was) {VALUE}", "eq"),
+    (rf"(?:is equal to|is|equals|was) (?:the number )?({N})({UNIT})", "eq_number"),
+    (rf"(?:is equal to|is|equals|was) {VALUE}", "eq"),
 ]
 
 

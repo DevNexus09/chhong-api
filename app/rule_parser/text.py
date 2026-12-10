@@ -30,6 +30,6 @@ def normalise(text: str) -> str:
 def tidy(text: str) -> str:
     """Strip leading 'if/when/then' and stray punctuation at both ends."""
     text = text.strip(" ,;:.")
-    text = re.sub(r"^(?:if|when|then)\s+", "", text)
+    text = re.sub(r"^(?:if|when|whenever|then)\s+", "", text)
     text = re.sub(r"[\s,;:.]+(?:then)?[\s,;:.]*$", "", text)
     return text.strip(" ,;:.")

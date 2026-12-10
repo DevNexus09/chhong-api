@@ -186,7 +186,7 @@ def measure(s: str) -> type | None:
         found.add(Distinct)
     if not found and re.search(r"\b(?:memo|method|new device)\b", s) and re.search(r"\blatest\b|\bmost recent\b|\blast\b", s):
         found.add(Latest)
-    if not found and (re.search(r"\bnumber of\b", s) or re.search(r"# (?:times|outgoing|transfers?|mfs|cash|card|bill|failed|logins?)", s)):
+    if not found and (re.search(r"\bnumber of\b", s) or re.search(r"# (?:earlier )?(?:times|outgoing|transfers?|mfs|cash|card|bill|failed|logins?)", s)):
         found.add(Count)
     return found.pop() if len(found) == 1 else None
 
