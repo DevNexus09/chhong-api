@@ -1,7 +1,7 @@
 .PHONY: install run test test-prod
 
 PORT ?= 8000
-PROD_URL ?= https://contest-api-production-72602bd7.up.railway.app
+PROD_URL ?= https://chhong-api-production.up.railway.app
 
 install:
 	uv sync
