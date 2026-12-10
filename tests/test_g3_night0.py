@@ -1,6 +1,6 @@
 """Night 0 (P-03), seq 6: the facts the spec expects (PS §14, RL §1.7).
 
-The full replayer of tests/nights/ comes in G4; this pins the G3 numbers.
+The full replay of every delivery is tests/test_nights.py; this pins the G3 numbers.
 """
 
 import asyncio
@@ -49,10 +49,3 @@ def test_night0_seq6_facts_and_decision():
     assert seq6["matched_rules"] == ["R-ATO-03"]
     assert seq6["actions"] == [] and seq6["balance_after"] == 65000
 
-
-def test_night0_every_body_matches_except_explanation():
-    bodies = replay_night0()
-    for d in NIGHT0["deliveries"]:
-        expected = {k: v for k, v in d["body"].items() if k != "explanation"}
-        got = {k: v for k, v in bodies[d["event"]["seq"]].items() if k in expected}
-        assert got == expected, d["event"]["seq"]

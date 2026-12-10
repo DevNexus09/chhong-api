@@ -58,6 +58,21 @@ KNOWN: dict[str, dict] = {
         "then": {"decision": "DECLINE", "reason": "MULE_ACTIVITY", "freeze": False},
         "stop": True,
     },
+    "If this account has made 2 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 15 minutes before this one, decline it as mule activity, and don't check any further rules.": {
+        "when": {"fact": "f.out_count_15m", "op": "gte", "value": 2},
+        "then": {"decision": "DECLINE", "reason": "MULE_ACTIVITY", "freeze": False},
+        "stop": True,
+    },
+    "If the customer has failed to log in 2 or more times in the 30 minutes before this event, hold it for the analysts as an account takeover, and keep checking the rest.": {
+        "when": {"fact": "f.failed_logins_30m", "op": "gte", "value": 2},
+        "then": {"decision": "HOLD", "reason": "ACCOUNT_TAKEOVER", "freeze": False},
+        "stop": False,
+    },
+    "If the outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from this account in the 30 minutes before this one, including this one, add up to more than 50000 Taka, decline it as mule activity, and don't check any further rules.": {
+        "when": {"fact": "f.out_sum_30m_inc", "op": "gt", "value": 50000},
+        "then": {"decision": "DECLINE", "reason": "MULE_ACTIVITY", "freeze": False},
+        "stop": True,
+    },
 }
 
 
