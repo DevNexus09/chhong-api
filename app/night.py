@@ -1,5 +1,6 @@
 """Night state (SPEC PS §6, §7.7, §10). One Night per session_id, all in memory."""
 
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -40,6 +41,7 @@ class Night:
     holds: dict[int, Hold] = field(default_factory=dict)  # seq → open hold
     holds_per_hour: dict[tuple, int] = field(default_factory=dict)  # (date, hour) → final HOLDs
     confirmed_fraud: set[str] = field(default_factory=set)  # payee account ids
+    ended_at: float | None = None  # monotonic time its SESSION_END was processed
     sequencer: Sequencer | None = None
 
     @property
@@ -48,6 +50,16 @@ class Night:
 
 
 NIGHTS: dict[str, Night] = {}
+ENDED_NIGHT_TTL_S = 30 * 60  # memory: an ended night is dropped 30 minutes after SESSION_END
+
+
+def drop_ended_nights(now: float | None = None) -> list[str]:
+    """Forget nights whose SESSION_END was processed more than 30 minutes ago."""
+    now = time.monotonic() if now is None else now
+    expired = [sid for sid, n in NIGHTS.items() if n.ended_at is not None and now - n.ended_at > ENDED_NIGHT_TTL_S]
+    for sid in expired:
+        del NIGHTS[sid]
+    return expired
 
 
 def accounts_of(session_id: str) -> frozenset[str] | None:
@@ -61,6 +73,7 @@ def open_night(start: dict, process: Callable[["Night", dict], Awaitable[dict]])
 
     process(night, event) handles one in-order event (app.pipeline.process).
     """
+    drop_ended_nights()  # a cheap sweep each time a night opens
     config = start["config"]
     night = Night(
         session_id=start["session_id"],

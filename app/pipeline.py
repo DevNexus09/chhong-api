@@ -5,6 +5,7 @@ RULES_UPDATE / SESSION_START install their ruleset, ANALYST_VERDICT resolves a h
 """
 
 import json
+import logging
 import time
 
 from app import engine, features
@@ -15,6 +16,8 @@ from app.night import Hold, Night, Past
 COMPILE_BUDGET_S = 6.0  # a money event waits for its rules at most this long after it arrived
 DEFAULT = {"decision": "APPROVE", "reason": "NONE"}
 DECISIONS = ("APPROVE", "HOLD", "DECLINE")
+
+logger = logging.getLogger("uvicorn.error")
 
 
 # ---- rulesets (RL §1.1, §1.8) ------------------------------------------------
@@ -84,18 +87,43 @@ async def ready_rules(night: Night, seq: int) -> list[dict]:
 
 
 async def process(night: Night, event: dict) -> dict:
-    """Runs under the night lock, in seq order. Returns the response body."""
-    kind = event["type"]
-    if kind in MONEY:
-        body = await money_event(night, event)
-    else:
-        if ruleset_of(event) is not None:
-            install_ruleset(night, event)
-        elif kind == "ANALYST_VERDICT":
-            apply_verdict(night, event)
-        body = ack()
+    """Runs under the night lock, in seq order. Returns the response body.
+
+    A crash never stalls the night: it is logged and the seq still gets an answer
+    (non-money: the plain ACK; money: as if no rule matched).
+    """
+    try:
+        body = await handle(night, event)
+    except Exception:
+        logger.exception("event crashed, using the fallback: session %s seq %s", night.session_id, event["seq"])
+        body = fallback(night, event)
+    if event["type"] == "SESSION_END":
+        night.ended_at = time.monotonic()
     remember(night, event)
     return body
+
+
+async def handle(night: Night, event: dict) -> dict:
+    kind = event["type"]
+    if kind in MONEY:
+        return await money_event(night, event)
+    if ruleset_of(event) is not None:
+        install_ruleset(night, event)
+    elif kind == "ANALYST_VERDICT":
+        apply_verdict(night, event)
+    return ack()
+
+
+def fallback(night: Night, event: dict) -> dict:
+    """The answer for an event whose processing crashed."""
+    if event["type"] not in MONEY:
+        return ack()  # a crashed RULES_UPDATE leaves the previous ruleset in force
+    if event["type"] in MONEY_IN:
+        return money_in(night, event)
+    default = night.ruleset.default if night.ruleset else DEFAULT
+    outcome = engine.combine([], default)  # no rule matched
+    explanation = f"{outcome.decision} by the default ({outcome.reason_codes[0]}); rule evaluation failed."
+    return system_decline(night, event) or settle(night, event, outcome, {}, explanation)
 
 
 def remember(night: Night, event: dict) -> None:
@@ -108,26 +136,37 @@ def remember(night: Night, event: dict) -> None:
 
 
 async def money_event(night: Night, event: dict) -> dict:
-    account, amount = event["account_id"], event["amount"]
     if event["type"] in MONEY_IN:  # step 1
-        night.balances[account] += amount
-        return response(night, event, "APPROVE", ["NONE"], explanation="APPROVE: money in, credited.")
-    if account in night.frozen:  # step 2
-        return response(night, event, "DECLINE", ["ACCOUNT_FROZEN"], explanation="DECLINE: ACCOUNT_FROZEN.")
-    if night.balances[account] < amount:  # step 3
-        return response(night, event, "DECLINE", ["INSUFFICIENT_FUNDS"],
-                        explanation="DECLINE: INSUFFICIENT_FUNDS.")
-    return await rule_engine_steps(night, event)
-
-
-async def rule_engine_steps(night: Night, event: dict) -> dict:
-    rules = await ready_rules(night, event["seq"])  # step 4
+        return money_in(night, event)
+    declined = system_decline(night, event)  # steps 2–3
+    if declined:
+        return declined
+    rules = await ready_rules(night, event["seq"])  # step 4: nothing changes until settle()
     names = list(dict.fromkeys(name for rule in rules for name in engine.fact_names(rule["when"])))
     facts = features.fact_values(night, event, names)  # before any money moves
     default = night.ruleset.default if night.ruleset else DEFAULT
     outcome = engine.evaluate(rules, default, facts)
+    echoed = {name: value for name, value in facts.items() if not name.startswith("event.")}
+    return settle(night, event, outcome, echoed, explain(outcome, echoed))
+
+
+def money_in(night: Night, event: dict) -> dict:
+    night.balances[event["account_id"]] += event["amount"]  # credited even into a frozen account
+    return response(night, event, "APPROVE", ["NONE"], explanation="APPROVE: money in, credited.")
+
+
+def system_decline(night: Night, event: dict) -> dict | None:
+    """Steps 2 and 3: frozen account, then funds. None if the event goes on to the rules."""
+    if event["account_id"] in night.frozen:
+        return response(night, event, "DECLINE", ["ACCOUNT_FROZEN"], explanation="DECLINE: ACCOUNT_FROZEN.")
+    if night.balances[event["account_id"]] < event["amount"]:
+        return response(night, event, "DECLINE", ["INSUFFICIENT_FUNDS"], explanation="DECLINE: INSUFFICIENT_FUNDS.")
+    return None
+
+
+def settle(night: Night, event: dict, outcome: engine.Outcome, facts: dict, explanation: str) -> dict:
+    """Steps 5–7: hold capacity, freeze, then the money effect and the response."""
     decision, reasons = outcome.decision, outcome.reason_codes
-    explanation = explain(outcome, facts)
     hour = hour_of(event)
     if decision == "HOLD" and night.holds_per_hour.get(hour, 0) >= night.hold_capacity_per_hour:  # step 5
         decision, reasons = "APPROVE", ["HOLD_CAPACITY_EXCEEDED"]
@@ -137,8 +176,7 @@ async def rule_engine_steps(night: Night, event: dict) -> dict:
         actions = [{"type": "FREEZE", "account_id": event["account_id"]}]
         night.frozen.add(event["account_id"])
     apply_money(night, event, decision, hour)  # step 7
-    echoed = {name: value for name, value in facts.items() if not name.startswith("event.")}
-    return response(night, event, decision, reasons, outcome.matched_rules, actions, echoed, explanation)
+    return response(night, event, decision, reasons, outcome.matched_rules, actions, facts, explanation)
 
 
 def hour_of(event: dict) -> tuple:
